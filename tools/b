@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# b <exec command...>  |  b :method  -> bridge call to the running game
+cd /c/coop-anything
+if [[ "$1" == :* ]]; then python -I tools/bridge/bridge_client.py --endpoint tcp://127.0.0.1:${GORNCOOP_BRIDGE_PORT:-27990} "${1#:}" "${@:2}"; exit; fi
+python -I - "$*" <<'PY'
+import sys, json
+sys.path.insert(0, "tools/bridge")
+from bridge_client import Bridge
+with Bridge.connect("tcp://127.0.0.1:27990") as g:
+    r = g.call("exec", {"cmd": sys.argv[1]}, timeout_s=60) if hasattr(g, "call") else None
+    print(("" if r.get("ok") else "ERR ") + r.get("output", ""))
+PY

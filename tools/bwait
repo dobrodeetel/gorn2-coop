@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# bwait <python-expr over state dict s> [timeout_s]  e.g. bwait "'Hub' in s['scenes']" 180
+cd /c/coop-anything
+python -I - "$1" "${2:-180}" <<'PY'
+import sys, time
+sys.path.insert(0, "tools/bridge")
+from bridge_client import Bridge
+cond, tmo = sys.argv[1], float(sys.argv[2])
+end = time.time() + tmo
+with Bridge.connect("tcp://127.0.0.1:27990", wait_s=60) as g:
+    s = None
+    while time.time() < end:
+        try: s = g.call("state", {}, timeout_s=20)
+        except Exception as e: s = {"err": str(e)}
+        try:
+            if eval(cond, {}, {"s": s}): print("OK", s); sys.exit(0)
+        except Exception: pass
+        time.sleep(1)
+    print("TIMEOUT", s); sys.exit(1)
+PY
